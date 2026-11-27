@@ -106,6 +106,38 @@ test('users can create trips, manage stays and expenses, and cannot read each ot
   });
   assert.equal(login.response.status, 200);
   assert.equal(login.data.user.username, 'traveller');
+  assert.equal((await request('/api/account', { method: 'PUT', body: {
+    username: 'traveller-updated',
+    currentPassword: 'wrong-password',
+    newPassword: 'another-secure-password',
+  } })).response.status, 401);
+  assert.equal((await request('/api/account', {
+    cookie,
+    method: 'PUT',
+    body: { username: 'traveller-updated', currentPassword: 'wrong-password' },
+  })).response.status, 401);
+  const accountUpdate = await request('/api/account', {
+    cookie,
+    method: 'PUT',
+    body: {
+      username: 'TRAVELLER-UPDATED',
+      currentPassword: 'secure-password-123',
+      newPassword: 'another-secure-password',
+    },
+  });
+  assert.equal(accountUpdate.response.status, 200);
+  assert.deepEqual(accountUpdate.data.user, { id: registered.data.user.id, username: 'traveller-updated' });
+  assert.equal((await request('/api/me', { cookie: login.cookie })).response.status, 401);
+  const updatedLogin = await request('/api/auth/login', {
+    method: 'POST',
+    body: { username: 'traveller-updated', password: 'another-secure-password' },
+  });
+  assert.equal(updatedLogin.response.status, 200);
+  assert.equal(updatedLogin.data.user.username, 'traveller-updated');
+  assert.equal((await request('/api/auth/login', {
+    method: 'POST',
+    body: { username: 'traveller', password: 'secure-password-123' },
+  })).response.status, 401);
 
   const otherUser = await request('/api/auth/register', {
     method: 'POST',

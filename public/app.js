@@ -1,6 +1,6 @@
 const app = document.querySelector('#app');
 const toast = document.querySelector('#toast');
-const state = { user: null, trips: [], section: null, domesticView: 'trips', reportYear: new Date().getFullYear(), annualReport: null, trip: null, calendarOffset: 0, showTripForm: false, editingExpense: null, editingStay: null, editingTransport: null, openSections: { hotels: false, transports: false, expenses: false }, authMode: 'login' };
+const state = { user: null, trips: [], section: null, domesticView: 'trips', reportYear: new Date().getFullYear(), annualReport: null, trip: null, calendarOffset: 0, showTripForm: false, editingExpense: null, editingStay: null, editingTransport: null, openSections: { hotels: false, transports: false, expenses: false }, authMode: 'login', accountSettings: false };
 let toastTimeout;
 const transportModes = [
   ['car', 'Car'], ['train', 'Train'], ['bus', 'Bus'], ['flight', 'Flight'],
@@ -95,7 +95,7 @@ function shell(content, { title = 'Tripwallet', back = false } = {}) {
     <header class="topbar">
       <div class="brand-lockup"><img class="brand-icon" src="/icon.svg" alt=""><span>${esc(title)}</span></div>
       <div class="top-actions">
-        ${state.user ? `<span class="user-tag">${esc(state.user.username)}</span><button class="button secondary small" data-action="logout">Sign out</button>` : ''}
+        ${state.user ? `<span class="user-tag">${esc(state.user.username)}</span><button class="button secondary small" data-action="account-settings">Account</button><button class="button secondary small" data-action="logout">Sign out</button>` : ''}
         ${back ? '<button class="button secondary small" data-action="back">All trips</button>' : ''}
       </div>
     </header>
@@ -121,6 +121,21 @@ function renderAuth() {
       </form>
     </div></section>
   </div>`;
+}
+
+function renderAccountSettings() {
+  shell(`<section class="account-settings">
+    <p class="eyebrow">Account</p>
+    <h1 class="heading">Account settings</h1>
+    <p class="subheading">Change your username or password after confirming your current password.</p>
+    <p class="muted">Forgot-account recovery is not available yet. Passwords cannot be retrieved, and secure resets need a verified email delivery channel.</p>
+    <form class="form-stack account-form" data-form="account">
+      <label class="field"><span>Username</span><input name="username" required minlength="3" maxlength="32" autocomplete="username" autocapitalize="none" value="${esc(state.user.username)}"></label>
+      <label class="field"><span>Current password</span><input name="currentPassword" type="password" required maxlength="128" autocomplete="current-password"></label>
+      <label class="field"><span>New password <span class="muted">(leave blank to keep it unchanged)</span></span><input name="newPassword" type="password" minlength="10" maxlength="128" autocomplete="new-password"></label>
+      <div class="actions"><button class="button" type="submit">Save account changes</button><button class="button secondary" type="button" data-action="account-cancel">Cancel</button></div>
+    </form>
+  </section>`);
 }
 
 function renderTravelType() {
@@ -439,6 +454,7 @@ async function loadTrip(id = state.trip?.trip.id, resetSections = false) {
 }
 async function render() {
   if (!state.user) return renderAuth();
+  if (state.accountSettings) return renderAccountSettings();
   if (!state.section) return renderTravelType();
   if (state.section === 'international') return renderInternational();
   if (state.trip) return renderTrip();
@@ -469,6 +485,8 @@ app.addEventListener('click', async (event) => {
   const action = button.dataset.action;
   try {
     if (action === 'auth-login' || action === 'auth-register') { state.authMode = action === 'auth-login' ? 'login' : 'register'; renderAuth(); }
+    if (action === 'account-settings') { state.accountSettings = true; renderAccountSettings(); }
+    if (action === 'account-cancel') { state.accountSettings = false; await render(); }
     if (action === 'domestic') { state.section = 'domestic'; state.domesticView = 'trips'; await render(); }
     if (action === 'show-trips') { state.domesticView = 'trips'; await render(); }
     if (action === 'show-report') { state.domesticView = 'report'; await render(); }
@@ -478,7 +496,7 @@ app.addEventListener('click', async (event) => {
     if (action === 'change-type') { state.section = null; await render(); }
     if (action === 'open-trip') { await loadTrip(Number(button.dataset.id), true); renderTrip(); }
     if (action === 'back') { state.trip = null; await render(); }
-    if (action === 'logout') { await api('/api/auth/logout', { method: 'POST' }); state.user = null; state.trip = null; state.section = null; renderAuth(); }
+    if (action === 'logout') { await api('/api/auth/logout', { method: 'POST' }); state.user = null; state.trip = null; state.section = null; state.accountSettings = false; renderAuth(); }
     if (action === 'calendar-prev') { state.calendarOffset -= 1; renderTrip(); }
     if (action === 'calendar-next') { state.calendarOffset += 1; renderTrip(); }
     if (action === 'edit-expense') { state.editingExpense = Number(button.dataset.id); state.openSections.expenses = true; renderTrip(); document.querySelector('[data-form=expense]').scrollIntoView({ behavior: 'smooth', block: 'center' }); }
@@ -547,6 +565,13 @@ app.addEventListener('submit', async (event) => {
       const result = await api(`/api/auth/${isRegister ? 'register' : 'login'}`, { method: 'POST', body: values });
       state.user = result.user; state.section = null; state.trip = null;
       await render();
+    }
+    if (form.dataset.form === 'account') {
+      const result = await api('/api/account', { method: 'PUT', body: values });
+      state.user = result.user;
+      state.accountSettings = false;
+      await render();
+      notify('Account updated. Other sessions have been signed out.');
     }
     if (form.dataset.form === 'trip') {
       await api('/api/trips', { method: 'POST', body: { ...values, travelType: 'domestic' } });

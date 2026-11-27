@@ -214,6 +214,41 @@ function transportData(body, trip) {
 app.get('/api/config', (req, res) => res.json({ registrationEnabled }));
 app.get('/api/me', requireAuth, (req, res) => res.json({ user: req.user }));
 
+app.put('/api/account', requireAuth, authLimiter, async (req, res, next) => {
+  try {
+    const username = typeof req.body?.username === 'string' ? req.body.username.toLowerCase() : '';
+    const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+    if (!usernamePattern.test(username) || currentPassword.length < 1 || currentPassword.length > 128
+        || (newPassword && (newPassword.length < 10 || newPassword.length > 128))) {
+      return fail(res, 400, 'Use a valid username and current password. A new password must be 10–128 characters.');
+    }
+
+    const user = await database.prepare('SELECT password_hash, password_salt FROM users WHERE id = ?').get(req.user.id);
+    if (!user) return fail(res, 401, 'Sign in to continue.');
+    const actual = await scrypt(currentPassword, user.password_salt, 64);
+    const expected = Buffer.from(user.password_hash, 'hex');
+    if (actual.length !== expected.length || !crypto.timingSafeEqual(actual, expected)) {
+      return fail(res, 401, 'Current password is incorrect.');
+    }
+
+    const currentTokenHash = hashToken(requestCookie(req));
+    if (newPassword) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      const passwordHash = await scrypt(newPassword, salt, 64);
+      await database.prepare('UPDATE users SET username = ?, password_hash = ?, password_salt = ? WHERE id = ?')
+        .run(username, passwordHash.toString('hex'), salt, req.user.id);
+    } else {
+      await database.prepare('UPDATE users SET username = ? WHERE id = ?').run(username, req.user.id);
+    }
+    await database.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(req.user.id, currentTokenHash);
+    res.json({ user: { id: req.user.id, username } });
+  } catch (error) {
+    if (error.code === 'SQLITE_CONSTRAINT_UNIQUE' || error.code === '23505') return fail(res, 409, 'That username is already taken.');
+    next(error);
+  }
+});
+
 app.post('/api/auth/register', authLimiter, async (req, res, next) => {
   try {
     if (!registrationEnabled) return fail(res, 403, 'Registration is currently disabled.');

@@ -5,6 +5,7 @@ Tripwallet is a responsive travel-expense app for keeping trip dates, transport 
 ## Features
 
 - Create an account, sign in, and keep each traveller's records private.
+- Change your username or password in account settings while signed in; changing credentials signs out other active sessions.
 - Choose domestic or international travel after signing in.
 - Create and update domestic trips with destination, dates, transport mode, and notes.
 - Browse domestic trips in chronological departure-date order.
@@ -41,6 +42,8 @@ To configure the server, copy `.env.example` to `.env` and set:
 - `DATABASE_URL` — PostgreSQL connection URL; required in production and supplied by Neon.
 - `ALLOW_REGISTRATION` — set to `false` to disable new accounts.
 - `NODE_ENV` — set to `production` to enable secure session cookies and HSTS.
+
+Forgot-account recovery is not currently available. Passwords are stored as salted hashes and cannot be displayed; forgotten-account recovery requires a verified contact channel and a configured delivery service.
 
 ## Deploy to Render
 

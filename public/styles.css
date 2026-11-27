@@ -30,6 +30,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .auth-hero .hero-eyebrow { color: var(--amber); }
 .auth-form-wrap { display: grid; place-items: center; padding: 32px 24px; }
 .auth-form { width: min(100%, 390px); }
+.account-settings { width: min(100%, 560px); margin: 0 auto; }
+.account-form { margin-top: 24px; }
 .auth-form h2 { margin: 0 0 7px; font-size: 26px; }
 .muted { color: var(--muted); line-height: 1.6; }
 .tabs { display: flex; gap: 10px; border-bottom: 1px solid var(--line); margin: 24px 0; }
